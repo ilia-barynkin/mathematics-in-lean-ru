@@ -1,6 +1,14 @@
 # Математика в Lean
 
-Русское издание [Mathematics in Lean](https://github.com/leanprover-community/mathematics_in_lean/tree/cff01285931648054c4fe6817baed0ccd45c0372) для Lean и Mathlib 4.34.0.
+Неофициальный русский перевод [Mathematics in Lean](https://github.com/leanprover-community/mathematics_in_lean/tree/cff01285931648054c4fe6817baed0ccd45c0372) для Lean и Mathlib 4.34.0.
+
+# Дисклеймер
+
+Этот перевод выполнен ChatGPT, редактирование не проводилось, но читать можно.
+
+# Мотивация
+
+Даже если вы хорошо знаете английский, математический английский - это отдельный навык. Если вы не профессиональный математик, от словосочетаний в духе `in lowest terms` появляется хроническая усталость (сужу по себе). Русский перевод позволяет не лезть в Google Translate на каждой второй фразе и сосредоточиться на контексте.
 
 ## Читать книгу
 
