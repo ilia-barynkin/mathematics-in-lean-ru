@@ -1,6 +1,6 @@
 # Математика в Lean
 
-Неофициальный русский перевод [Mathematics in Lean](https://github.com/leanprover-community/mathematics_in_lean/tree/cff01285931648054c4fe6817baed0ccd45c0372) для Lean и Mathlib 4.34.0.
+Неофициальный русский перевод [Mathematics in Lean](https://github.com/leanprover-community/mathematics_in_lean/tree/cff01285931648054c4fe6817baed0ccd45c0372) для Lean 4 и Mathlib 4.34.0.
 
 # Дисклеймер
 
