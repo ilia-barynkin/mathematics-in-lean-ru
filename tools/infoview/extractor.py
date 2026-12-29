@@ -8,6 +8,7 @@ A missing goal is different from an empty goal list. For a hole the goal is the
 one immediately BEFORE sorry, not the misleading "no goals" after admitting it.
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -63,6 +64,88 @@ def code_lines(text):
         yield line, "".join(chars).rstrip()
 
 
+
+HOVER = "textDocument/hover"
+# Dotted constants, accented variable names, Greek and subscript digits.
+ID = re.compile(r"[^\W\d][\w'?!]*(?:\.[^\W\d][\w'?!]*)*")
+SKIP = set("""import public open section namespace end private noncomputable module
+variable variables universe universes def abbrev lemma theorem example class
+structure inductive instance extends where deriving protected scoped attribute
+infix infixl infixr notation local macro syntax nonrec mutual partial alias
+set_option by sorry admit Type Sort Prop fun let have show if then else from with
+match do return for in as at is of and true false calc case next suffices
+rw erw simp simp_all only dsimp apply exact refine intro intros rintro obtain
+cases rcases induction rename_i repeat first constructor assumption trivial rfl
+ext congr use ring linarith nlinarith norm_num change unfold all_goals any_goals
+by_cases by_contra try done check eval print reduce synth _""".split())
+OMIT = re.compile(r"^(?:(?:public|private|meta)\s+)?(?:import|module|open|namespace|section|end|set_option|attribute)\b")
+
+
+def extra_positions(rows, goals, holes, ask):
+    """At most one term and two distinct identifier queries per source line."""
+    selected = {}
+    for n, (line, code) in enumerate(rows, 1):
+        if not code.strip() or OMIT.match(code.lstrip()):
+            continue
+        ids = {}
+        for m in ID.finditer(code):
+            if m[0] not in SKIP and line[m.start():m.end()] == m[0]:
+                ids.setdefault(m[0], m.start())
+        rhs = code.rfind(":=")
+        if str(n) not in goals and n not in holes and not code.lstrip().startswith("#"):
+            # Prefer the start of the actual RHS. Avoid attributing a type
+            # from an enclosing command to an unrelated line.
+            k = rhs + 2 if rhs >= 0 else 0
+            k += len(code[k:]) - len(code[k:].lstrip())
+            if k == len(code) or (rhs < 0 and not line[k:k+1] in "⟨({[∀∃λ"):
+                k = next(iter(ids.values()), None)
+            if k is not None:
+                match = ID.match(code, k)
+                token = line[k:match.end()] if match else line[k]
+                selected[ask(n, k, TERM)] = token
+        # The declaration / first identifier and the first identifier on its RHS.
+        entries = list(ids.items())
+        if len(entries) > 2 and rhs != -1:
+            entries[1] = next((e for e in entries[1:] if e[1] > rhs), entries[1])
+        for token, k in entries[:2]:
+            selected[ask(n, k, HOVER)] = token
+    return selected
+
+
+def extras(selected, replies):
+    terms, hover = {}, {}
+    for tag, token in selected.items():
+        n, col, method = tag
+        reply = replies.get(tag)
+        if not isinstance(reply, dict):
+            continue
+        try:
+            r = reply["range"]
+            start, end = r["start"], r["end"]
+            if not ((start["line"], start["character"]) <= (n-1, col)
+                    < (end["line"], end["character"])):
+                continue
+            if method == TERM:
+                if isinstance(reply.get("goal"), str) and reply["goal"].strip():
+                    terms[str(n)] = dict(token=token, goal=reply["goal"], range=r)
+            else:
+                # Info.fmtHover? puts the signature FIRST. Later fences
+                # may be docstring examples rather than the type.
+                contents = reply["contents"]["value"].lstrip()
+                m = re.match(r"```lean(?:4)?\s*\n(.*?)\n```", contents, re.S)
+                if not m or not re.search(r":(?![=])", m[1]):
+                    continue
+                sig = m[1].strip()
+                if sig.startswith(("example ", "#", "--", "/-")):
+                    continue
+                bucket = hover.setdefault(str(n), [])
+                if not any(x["type"] == sig for x in bucket):
+                    bucket.append(dict(token=token, type=sig, range=r))
+        except (KeyError, TypeError, AttributeError):
+            continue
+    return terms, hover
+
+
 def read_messages(stream, inbox):
     try:
         while True:
@@ -95,6 +178,7 @@ class Lean:
         self.timeout, self.batch = timeout, batch
         self.root = root
         self.seq = 0
+        self.disabled = set()
         self.uri = None
         self.diags = []
         self.proc = subprocess.Popen(
@@ -154,6 +238,9 @@ class Lean:
                 if item is None:
                     break
                 tag, method, params = item
+                if method in self.disabled:
+                    yield tag, None
+                    continue
                 self.seq += 1
                 pending[self.seq] = (tag, method)
                 self.send(id=self.seq, method=method, params=params)
@@ -171,6 +258,11 @@ class Lean:
             if msg.get("id") not in pending:
                 continue
             tag, method = pending.pop(msg["id"])
+            if "error" in msg and method in (TERM, HOVER):
+                if msg["error"].get("code") == -32601:
+                    self.disabled.add(method)
+                yield tag, None
+                continue
             if "error" in msg:
                 raise RuntimeError(f"{method} {tag}: {msg['error']}")
             deadline = time.monotonic() + seconds
@@ -199,7 +291,8 @@ class Lean:
         uri = path.as_uri()
         self.uri = unquote(uri)
         self.diags.clear()
-        text = path.read_text(encoding="utf-8")
+        raw_text = path.read_bytes()
+        text = raw_text.decode("utf-8").replace("\r\n", "\n")
         self.notify("textDocument/didOpen", {
             "textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text},
             "dependencyBuildMode": "never" if no_build else "always",
@@ -266,6 +359,14 @@ class Lean:
                 if post is not None:
                     goals[str(n)] = post
 
+            selected = extra_positions(rows, goals, holes, ask)
+            replies = {}
+            try:
+                replies.update(self.many((queries[k] for k in selected), timeout=min(20, self.timeout)))
+            except TimeoutError as e:
+                print(f"Skipping remaining optional queries: {e}", file=sys.stderr)
+            terms, hover = extras(selected, replies)
+
             messages = []
             for d in self.diags:
                 r = d["range"]
@@ -275,7 +376,8 @@ class Lean:
                 messages.append({"line": line, "end": final, "severity": d.get("severity", 3),
                                  "text": d["message"]})
             messages.sort(key=lambda d: d["line"])
-            return {"goals": goals, "before": before, "holes": sorted(holes), "messages": messages}
+            return {"goals": goals, "before": before, "holes": sorted(holes), "messages": messages,
+                    "terms": terms, "hover": hover, "sha256": hashlib.sha256(raw_text).hexdigest()}
         finally:
             self.notify("textDocument/didClose", {"textDocument": {"uri": uri}})
             self.uri = None
@@ -326,7 +428,7 @@ def main():
         lean.close()
     if failed and args.strict:
         sys.exit(f"Errors or missing states in {failed}")
-    if not any(d["goals"] or d["messages"] for d in data.values()):
+    if not any(d["goals"] or d["messages"] or d["terms"] or d["hover"] for d in data.values()):
         sys.exit("No goals or diagnostics returned. Check the Lean toolchain and imports.")
 
 
