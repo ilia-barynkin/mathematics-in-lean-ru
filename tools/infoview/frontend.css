@@ -1,0 +1,77 @@
+@media screen {
+  :root { --iv-width:clamp(340px,30vw,590px); --iv-height:43vh; --iv-height:43dvh }
+  .iv-code { padding-top:5px }
+  .iv-code .copy,.iv-open {
+    position:static; opacity:1; margin:0; background:transparent;
+    color:var(--soft); border:0; padding:5px 9px; font:12px/1.45 var(--sans);
+    vertical-align:middle;
+  }
+  .iv-open { margin-left:6px; color:var(--accent); font-weight:600 }
+  .iv-open::before { content:'⊢'; font:600 14px/1 var(--mono); margin-right:6px }
+  .iv-code .copy { float:right; margin:3px 6px 0 0 }
+  .iv-code .copy:hover,.iv-open:hover,.iv-open[aria-expanded=true] { background:var(--paper); color:var(--accent) }
+  .iv-code > pre,.iv-code .copy + pre { clear:both; white-space:normal; padding:5px 0 .7em }
+  .iv-code > pre:focus-visible { outline-offset:-2px }
+  .iv-line {
+    display:block; position:relative; cursor:pointer; padding:0 .7em 0 4.5ch;
+    min-height:1.56em; white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  .iv-line::before {
+    content:attr(data-line); position:absolute; text-align:right; width:3.5ch;
+    left:0; color:var(--soft); font-variant-numeric:tabular-nums; user-select:none;
+    -webkit-user-select:none; opacity:.82; transform:scale(.84); transform-origin:right;
+  }
+  .iv-line:hover { background:color-mix(in srgb,var(--accent) 7%,transparent) }
+  .iv-line.iv-current { background:color-mix(in srgb,var(--accent) 14%,transparent); box-shadow:inset 3px 0 var(--accent) }
+  .iv-line.iv-current::before { color:var(--accent); font-weight:700; opacity:1 }
+  #mil-infoview:not([hidden]) {
+    position:fixed; z-index:3; inset:0 0 0 auto; width:var(--iv-width);
+    display:flex; flex-direction:column; background:var(--paper); color:var(--ink);
+    border-left:1px solid var(--line); font:14px/1.45 var(--sans);
+  }
+  .iv-visible main,.iv-visible header { margin-right:var(--iv-width) }
+  .iv-visible article { width:min(43em,calc(100% - 104px)) }
+  .iv-bar,.iv-note { display:flex; align-items:center; background:var(--pane); color:var(--soft); flex-shrink:0 }
+  .iv-bar { padding:5px 9px 5px 16px; border-bottom:1px solid var(--line); min-height:52px }
+  .iv-bar strong { color:var(--accent); font-size:15px }
+  .iv-position { flex:1; margin-left:10px; font-size:12px; font-variant-numeric:tabular-nums }
+  .iv-bar button { padding:0; width:35px; height:36px; font-size:20px; color:var(--ink) }
+  .iv-bar button:disabled { opacity:.32; cursor:default }
+  .iv-bar button:enabled:hover { background:var(--paper); color:var(--accent) }
+  .iv-note { font-size:12px; padding:10px 16px; border-top:1px solid var(--line) }
+  .iv-content { flex:1; overflow:auto; overscroll-behavior:contain; padding:16px; outline-offset:-2px }
+  .iv-content pre { padding:0; font-size:clamp(13px,calc(var(--size) * .8),19px); white-space:pre-wrap; overflow-wrap:anywhere }
+  .iv-content details { margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--line) }
+  .iv-content summary,.iv-after { color:var(--soft); font-weight:600; font-size:13px }
+  .iv-content details[open] summary,.iv-after { margin-bottom:9px }
+  .iv-goal { color:var(--accent); font-weight:600 }
+  .iv-empty { color:var(--soft) }
+}
+@media screen and (max-width:1120px) {
+  #mil-infoview:not([hidden]) { inset:auto 0 0; width:100%; height:var(--iv-height); border-left:none; border-top:1px solid var(--line); box-shadow:0 -4px 18px #131c2510 }
+  .iv-visible main,.iv-visible header { margin-right:0 }
+  .iv-visible main { padding-bottom:var(--iv-height) }
+  .iv-visible article { width:min(43em,calc(100% - 102px)) }
+  .iv-bar { min-height:43px; padding:3px 7px 3px 12px }
+  .iv-note { padding:5px 12px max(5px,env(safe-area-inset-bottom)); font-size:11px }
+  .iv-content { padding:12px }
+}
+@media screen and (min-width:1021px) and (max-width:1120px) {
+  #mil-infoview:not([hidden]) { left:305px; width:auto }
+  .iv-visible article { width:min(43em,calc(100% - 130px)) }
+}
+@media screen and (max-width:600px) {
+  .iv-visible article { width:100% }
+  .iv-line { padding-right:.4em; padding-left:3.8ch }
+  .iv-line::before { width:3ch }
+}
+@media screen and (max-height:500px) { .iv-note { display:none } }
+@media print { .iv-open,#mil-infoview { display:none!important } }
+@media screen {
+  .iv-content pre + :is(details, .iv-after) { margin-top:16px; padding-top:14px; border-top:1px solid var(--line) }
+  .iv-content details:last-child { padding-bottom:0; border-bottom:none }
+  .iv-line:focus { outline:0 }
+  .iv-visible article .math.ready { max-width:100% }
+  .iv-visible article span.math.ready:has(.katex) { display:inline-block; overflow:auto; vertical-align:middle }
+  .iv-goal { text-wrap:wrap }
+}
