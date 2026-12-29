@@ -1,0 +1,37 @@
+name: Build static Lean proof states
+on:
+  push:
+    branches: [build/static-infoview]
+    paths: ['tools/infoview/extractor.py', 'tools/infoview/run.sh']
+
+permissions:
+  contents: read
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      LEAN_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean for this edition
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Load the pinned Mathlib modules
+        run: |
+          lean --version
+          mapfile -t imports < <(awk '/^public import Mathlib\./ {print $3}' MIL/Common.lean MIL/C*/S*.lean | sort -u)
+          lake exe cache get "${imports[@]}"
+          lake build MIL.Common
+      - name: Record goals and messages for the 43 sections
+        run: bash tools/infoview/run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mil-proof-states
+          path: states.json
+          if-no-files-found: error
+          retention-days: 3
