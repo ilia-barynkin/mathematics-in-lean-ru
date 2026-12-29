@@ -1,0 +1,17 @@
+name: Check the offline Russian book
+on:
+  push:
+    branches: [build/static-infoview]
+    paths: ['index.html', 'verify.mjs', '.github/workflows/check-offline.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
+      - run: node verify.mjs

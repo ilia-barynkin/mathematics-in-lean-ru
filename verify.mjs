@@ -1,0 +1,57 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+const book = pathToFileURL('index.html').href;
+const browser = await chromium.launch({channel:'chrome', headless:true});
+try {
+  for (const width of [1440,390]) {
+    const page = await browser.newPage({viewport:{width,height:900},offline:true});
+    const errors = [];
+    page.on('pageerror', e=>errors.push(String(e)));
+    await page.goto(book+'#code5-36-L14');
+    const panel=page.locator('#mil-infoview');
+    await panel.waitFor({state:'visible', timeout:12000});
+    assert.equal(await page.locator('.iv-open').count(),696);
+    assert.equal(await page.locator('.iv-line').count(),4997);
+    assert.equal(await page.locator('.mathwarn').count(),0);
+    assert.equal(await page.locator('.math.ready').count(),1039);
+    assert.equal(await page.locator('.iv-current').getAttribute('id'),'code5-36-L14');
+    assert.match(await panel.innerText(),/⊢ p ∣ ∏ i ∈ s', i/);
+    const pos = await panel.boundingBox();
+    const row = await page.locator('.iv-current').boundingBox();
+    console.log({width,pos,row});
+    assert(row.y>0 && row.y<900);
+    if(width>1120)assert(pos.x > width/2 && row.x+row.width<=pos.x);
+    else assert(pos.y>0 && row.y+row.height<=pos.y);
+    await panel.getByLabel('Предыдущая строка').click();
+    assert.equal(await page.locator('.iv-current').getAttribute('id'),'code5-36-L13');
+    await page.keyboard.press('Escape');
+    assert(await panel.isHidden());
+    await page.locator('#code2-1-L2').click();
+    assert.match(await panel.innerText(),/Перед шагом/);
+    assert.match(await panel.innerText(),/После шага/);
+    assert.match(await panel.innerText(),/⊢ b \* a \* c/);
+    await page.keyboard.press('ArrowDown');
+    assert.match(await panel.innerText(),/Нет целей/);
+    console.log('Goal states and keyboard passed.');
+    await page.keyboard.press('Escape');
+    await page.locator('#code4-13 .iv-open').click();
+    assert.match(await panel.innerText(),/sorry 2/);
+    await page.keyboard.press('Escape');
+    await page.locator('#code1-1 .iv-open').click();
+    assert.match(await panel.innerText(),/Hello, World!/);
+    await page.keyboard.press('Escape');
+    await page.locator('#theme').click();
+    await page.locator('#code5-32-L2').click();
+    assert.match(await panel.innerText(),/Типы в этой строке/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#code2-1 pre').textContent(),'example (a b c : ℝ) : a * b * c = b * (a * c) := by\n  rw [mul_comm a b]\n  rw [mul_assoc b a c]\n');
+    await page.keyboard.press('/');
+    await page.locator('#find').fill('primes_infinite');
+    await page.locator('#results a').first().waitFor({state:'visible', timeout:7000});
+    assert.deepEqual(errors,[]);
+    console.log('Offline navigation, typing information, code text and search passed at width '+width);
+    await page.close();
+  }
+} finally { await browser.close(); }
