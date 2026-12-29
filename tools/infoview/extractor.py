@@ -303,6 +303,7 @@ class Lean:
             queries = {}
             holes = {}
             bys = {}
+            extra_holes = {}
             def ask(n, offset, method=GOAL):
                 col = len(rows[n-1][0][:offset].encode("utf-16-le")) // 2
                 tag = (n, col, method)
@@ -322,6 +323,8 @@ class Lean:
                     bys[n] = ask(n, by.end())
                 if sorry:
                     holes[n] = (ask(n, sorry.start()), ask(n, sorry.start()+1, TERM))
+                    extra_holes[n] = [ask(n, t.start()+1, TERM) for t in tokens
+                                      if t[0] == "sorry" and t.start() != sorry.start()]
                 # Positions are queried exactly, including nested tactics and blocks.
                 positions[n] = (ask(n, first), ask(n, len(code)))
 
@@ -354,6 +357,14 @@ class Lean:
                         post = pre
                     else:
                         post = None
+                    if extra_holes[n]:
+                        # Multiple term holes on one line (Subset.antisymm in §4.1).
+                        further = [results[t]["goal"] for t in extra_holes[n] if results[t]]
+                        if post and len(further) == len(extra_holes[n]):
+                            post = "\n\n".join(f"sorry {i}\n{g}" for i, g in
+                                               enumerate([post, *further], 1))
+                        else:
+                            raise ValueError(f"Unresolved term holes in {path} line {n}")
                 if pre is not None:
                     before[str(n)] = pre
                 if post is not None:
