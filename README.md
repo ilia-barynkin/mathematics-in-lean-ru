@@ -1,5 +1,6 @@
-#tl;dr
-https://ilia-barynkin.github.io/mathematics-in-lean-ru/
+# tl;dr
+
+[Читать](https://ilia-barynkin.github.io/mathematics-in-lean-ru/)
 
 # Математика в Lean
 
